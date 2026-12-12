@@ -66,3 +66,41 @@ def client(test_db_name: str) -> Generator[TestClient, None, None]:
     """Provide a FastAPI TestClient configured against the test database."""
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture()
+def user_headers(client: TestClient) -> dict[str, str]:
+    """Register and log in a standard user, returning Bearer auth headers."""
+    client.post(
+        "/api/auth/register",
+        json={
+            "name": "Priya Menon",
+            "email": "priya@example.com",
+            "password": "StrongPassword123!",
+        },
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        json={"email": "priya@example.com", "password": "StrongPassword123!"},
+    )
+    token = login_res.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture()
+def admin_headers(client: TestClient, test_db: Database) -> dict[str, str]:
+    """Seed the admin account and log in, returning Bearer auth headers."""
+    from app.core.config import get_settings
+    from scripts.seed_admin import seed_admin
+
+    seed_admin(test_db)
+    settings = get_settings()
+    login_res = client.post(
+        "/api/auth/login",
+        json={
+            "email": settings.admin_email.strip().lower(),
+            "password": settings.admin_password,
+        },
+    )
+    token = login_res.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
