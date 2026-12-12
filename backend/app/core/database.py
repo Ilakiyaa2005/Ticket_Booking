@@ -9,7 +9,11 @@ from app.core.config import get_settings
 @lru_cache(maxsize=4)
 def _get_cached_client(mongo_uri: str) -> MongoClient:
     """Reuse a PyMongo client connection pool per MongoDB URI."""
-    return MongoClient(mongo_uri, serverSelectionTimeoutMS=5000)
+    return MongoClient(
+        mongo_uri,
+        serverSelectionTimeoutMS=3000,
+        connectTimeoutMS=3000,
+    )
 
 
 def get_mongo_client() -> MongoClient:

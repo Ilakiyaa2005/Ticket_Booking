@@ -26,6 +26,19 @@ class UserRegisterRequest(BaseModel):
         return str(value).strip().lower()
 
 
+class UserLoginRequest(BaseModel):
+    """Payload for authenticating an existing user."""
+
+    email: EmailStr
+    password: str = Field(..., min_length=1, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: EmailStr) -> str:
+        """Normalize email addresses to lowercase."""
+        return str(value).strip().lower()
+
+
 class UserResponse(BaseModel):
     """Public representation of a user returned by API endpoints."""
 
@@ -33,3 +46,11 @@ class UserResponse(BaseModel):
     name: str
     email: EmailStr
     role: Literal["user", "admin"]
+
+
+class TokenResponse(BaseModel):
+    """JWT authentication response payload."""
+
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    user: UserResponse
