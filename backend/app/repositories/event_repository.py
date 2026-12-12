@@ -124,3 +124,32 @@ class EventRepository:
             return False
         result = self._collection.delete_one({"_id": ObjectId(event_id)})
         return result.deleted_count > 0
+
+    def decrement_seats_if_available(
+        self,
+        event_id: str,
+        tickets: int,
+        now_utc: datetime,
+    ) -> dict[str, Any] | None:
+        """Atomically decrement seats only if event is upcoming and has enough seats."""
+        if not ObjectId.is_valid(event_id):
+            return None
+        return self._collection.find_one_and_update(
+            {
+                "_id": ObjectId(event_id),
+                "start_time": {"$gt": now_utc},
+                "available_seats": {"$gte": tickets},
+            },
+            {"$inc": {"available_seats": -tickets}},
+            return_document=ReturnDocument.AFTER,
+        )
+
+    def increment_seats(self, event_id: str, seats: int) -> dict[str, Any] | None:
+        """Atomically add seats to an event and return the updated event document."""
+        if not ObjectId.is_valid(event_id):
+            return None
+        return self._collection.find_one_and_update(
+            {"_id": ObjectId(event_id)},
+            {"$inc": {"available_seats": seats}},
+            return_document=ReturnDocument.AFTER,
+        )

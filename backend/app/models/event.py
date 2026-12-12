@@ -1,29 +1,9 @@
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
-
-def _strip_non_empty(value: str, field_name: str) -> str:
-    """Trim whitespace and reject blank strings."""
-    cleaned = value.strip()
-    if not cleaned:
-        raise ValueError(f"{field_name} must not be blank.")
-    return cleaned
-
-
-def _normalize_utc(value: datetime) -> datetime:
-    """Convert any datetime to timezone-aware UTC."""
-    if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
-
-
-def _ensure_whole_int(value: Any) -> int:
-    """Ensure value is strictly a whole integer (rejecting booleans and floats)."""
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError("Value must be a whole number.")
-    return value
+from app.models.validators import ensure_whole_int, normalize_utc, strip_non_empty
 
 
 class EventCreateRequest(BaseModel):
@@ -41,37 +21,37 @@ class EventCreateRequest(BaseModel):
     @classmethod
     def normalize_event_code(cls, value: str) -> str:
         """Trim and uppercase event_code for consistent uniqueness checks."""
-        return _strip_non_empty(value, "event_code").upper()
+        return strip_non_empty(value, "event_code").upper()
 
     @field_validator("name")
     @classmethod
     def validate_name(cls, value: str) -> str:
         """Trim and validate name."""
-        return _strip_non_empty(value, "name")
+        return strip_non_empty(value, "name")
 
     @field_validator("venue")
     @classmethod
     def validate_venue(cls, value: str) -> str:
         """Trim and validate venue."""
-        return _strip_non_empty(value, "venue")
+        return strip_non_empty(value, "venue")
 
     @field_validator("category")
     @classmethod
     def normalize_category(cls, value: str) -> str:
         """Trim and lowercase category."""
-        return _strip_non_empty(value, "category").lower()
+        return strip_non_empty(value, "category").lower()
 
     @field_validator("start_time")
     @classmethod
     def ensure_utc_start_time(cls, value: datetime) -> datetime:
         """Normalize start_time to UTC."""
-        return _normalize_utc(value)
+        return normalize_utc(value)
 
     @field_validator("available_seats", mode="before")
     @classmethod
     def validate_whole_seats(cls, value: Any) -> int:
         """Reject non-integer seat counts such as floats or booleans."""
-        return _ensure_whole_int(value)
+        return ensure_whole_int(value)
 
 
 class EventUpdateRequest(BaseModel):
@@ -91,7 +71,7 @@ class EventUpdateRequest(BaseModel):
         """Trim and uppercase event_code when provided."""
         if value is None:
             return None
-        return _strip_non_empty(value, "event_code").upper()
+        return strip_non_empty(value, "event_code").upper()
 
     @field_validator("name")
     @classmethod
@@ -99,7 +79,7 @@ class EventUpdateRequest(BaseModel):
         """Trim and validate name when provided."""
         if value is None:
             return None
-        return _strip_non_empty(value, "name")
+        return strip_non_empty(value, "name")
 
     @field_validator("venue")
     @classmethod
@@ -107,7 +87,7 @@ class EventUpdateRequest(BaseModel):
         """Trim and validate venue when provided."""
         if value is None:
             return None
-        return _strip_non_empty(value, "venue")
+        return strip_non_empty(value, "venue")
 
     @field_validator("category")
     @classmethod
@@ -115,7 +95,7 @@ class EventUpdateRequest(BaseModel):
         """Trim and lowercase category when provided."""
         if value is None:
             return None
-        return _strip_non_empty(value, "category").lower()
+        return strip_non_empty(value, "category").lower()
 
     @field_validator("start_time")
     @classmethod
@@ -123,7 +103,7 @@ class EventUpdateRequest(BaseModel):
         """Normalize start_time to UTC when provided."""
         if value is None:
             return None
-        return _normalize_utc(value)
+        return normalize_utc(value)
 
     @field_validator("available_seats", mode="before")
     @classmethod
@@ -131,7 +111,7 @@ class EventUpdateRequest(BaseModel):
         """Reject non-integer seat counts when provided."""
         if value is None:
             return None
-        return _ensure_whole_int(value)
+        return ensure_whole_int(value)
 
 
 class EventResponse(BaseModel):

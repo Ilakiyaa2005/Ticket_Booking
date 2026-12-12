@@ -34,6 +34,8 @@ def ensure_indexes(db: Database) -> None:
     db["users"].create_index("email", unique=True)
     db["events"].create_index("event_code", unique=True)
     db["events"].create_index("start_time")
+    db["bookings"].create_index([("user_id", 1), ("booked_at", -1)])
+    db["bookings"].create_index("event_id")
 
 
 def get_db() -> Database:
