@@ -36,7 +36,11 @@ def test_db_name() -> Generator[str, None, None]:
 def mongo_client(test_db_name: str) -> Generator[MongoClient, None, None]:
     """Provide a session-scoped PyMongo client connected to the configured cluster."""
     settings = get_settings()
-    client = MongoClient(settings.mongo_uri, serverSelectionTimeoutMS=5000)
+    client = MongoClient(
+        settings.mongo_uri,
+        serverSelectionTimeoutMS=3000,
+        connectTimeoutMS=3000,
+    )
     try:
         yield client
     finally:
