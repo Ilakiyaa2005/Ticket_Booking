@@ -1,0 +1,87 @@
+from datetime import datetime, timezone
+from typing import Any
+
+from bson import ObjectId
+from pymongo import ASCENDING, ReturnDocument
+from pymongo.database import Database
+from pymongo.errors import DuplicateKeyError
+
+
+class DuplicateEventCodeError(Exception):
+    """Raised when an event_code collides with an existing event."""
+
+
+class EventNotFoundError(Exception):
+    """Raised when a requested event does not exist."""
+
+
+class EventRepository:
+    """MongoDB persistence operations for events."""
+
+    def __init__(self, db: Database) -> None:
+        """Initialize the repository with a MongoDB database handle."""
+        self._collection = db["events"]
+
+    def create_event(self, event_data: dict[str, Any]) -> dict[str, Any]:
+        """Insert a new event document, enforcing unique event_code."""
+        document = {
+            **event_data,
+            "created_at": datetime.now(timezone.utc),
+        }
+        try:
+            result = self._collection.insert_one(document)
+        except DuplicateKeyError as exc:
+            raise DuplicateEventCodeError(
+                f"An event with code '{event_data['event_code']}' already exists."
+            ) from exc
+
+        document["_id"] = result.inserted_id
+        return document
+
+    def list_upcoming(self, now_utc: datetime) -> list[dict[str, Any]]:
+        """Return all events with start_time strictly in the future, ordered soonest first."""
+        cursor = self._collection.find({"start_time": {"$gt": now_utc}}).sort(
+            "start_time", ASCENDING
+        )
+        return list(cursor)
+
+    def find_by_id(self, event_id: str) -> dict[str, Any] | None:
+        """Find a single event document by string ObjectId."""
+        if not ObjectId.is_valid(event_id):
+            return None
+        return self._collection.find_one({"_id": ObjectId(event_id)})
+
+    def update_event(self, event_id: str, updates: dict[str, Any]) -> dict[str, Any]:
+        """Update an existing event document and return the updated record."""
+        if not ObjectId.is_valid(event_id):
+            raise EventNotFoundError("Event not found.")
+
+        object_id = ObjectId(event_id)
+        if not updates:
+            existing = self._collection.find_one({"_id": object_id})
+            if existing is None:
+                raise EventNotFoundError("Event not found.")
+            return existing
+
+        try:
+            updated = self._collection.find_one_and_update(
+                {"_id": object_id},
+                {"$set": {**updates, "updated_at": datetime.now(timezone.utc)}},
+                return_document=ReturnDocument.AFTER,
+            )
+        except DuplicateKeyError as exc:
+            code = updates.get("event_code", "")
+            raise DuplicateEventCodeError(
+                f"An event with code '{code}' already exists."
+            ) from exc
+
+        if updated is None:
+            raise EventNotFoundError("Event not found.")
+        return updated
+
+    def delete_event(self, event_id: str) -> bool:
+        """Delete an event document by ID, returning True if deleted."""
+        if not ObjectId.is_valid(event_id):
+            return False
+        result = self._collection.delete_one({"_id": ObjectId(event_id)})
+        return result.deleted_count > 0

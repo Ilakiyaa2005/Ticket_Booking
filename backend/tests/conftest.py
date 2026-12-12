@@ -62,14 +62,14 @@ def test_db(
 
 
 @pytest.fixture()
-def client(test_db_name: str) -> Generator[TestClient, None, None]:
-    """Provide a FastAPI TestClient configured against the test database."""
+def client(test_db: Database) -> Generator[TestClient, None, None]:
+    """Provide a FastAPI TestClient configured against a clean test database."""
     with TestClient(app) as test_client:
         yield test_client
 
 
 @pytest.fixture()
-def user_headers(client: TestClient) -> dict[str, str]:
+def user_headers(client: TestClient, test_db: Database) -> dict[str, str]:
     """Register and log in a standard user, returning Bearer auth headers."""
     client.post(
         "/api/auth/register",

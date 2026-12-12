@@ -13,6 +13,7 @@ def _get_cached_client(mongo_uri: str) -> MongoClient:
         mongo_uri,
         serverSelectionTimeoutMS=3000,
         connectTimeoutMS=3000,
+        tz_aware=True,
     )
 
 
@@ -31,6 +32,8 @@ def get_database() -> Database:
 def ensure_indexes(db: Database) -> None:
     """Create required unique and query indexes idempotently."""
     db["users"].create_index("email", unique=True)
+    db["events"].create_index("event_code", unique=True)
+    db["events"].create_index("start_time")
 
 
 def get_db() -> Database:
