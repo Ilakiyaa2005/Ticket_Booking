@@ -1,12 +1,24 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
-from app.routes import health
+from app.core.database import ensure_indexes, get_database
+from app.routes import auth, health
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Initialize required MongoDB indexes when the application starts."""
+    ensure_indexes(get_database())
+    yield
 
 
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
-    application = FastAPI(title="Event Ticket Booking API")
+    application = FastAPI(title="Event Ticket Booking API", lifespan=lifespan)
     application.include_router(health.router)
+    application.include_router(auth.router)
     return application
 
 

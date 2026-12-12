@@ -1,0 +1,44 @@
+from datetime import datetime, timezone
+from typing import Any
+
+from pymongo.database import Database
+from pymongo.errors import DuplicateKeyError
+
+
+class DuplicateEmailError(Exception):
+    """Raised when attempting to register with an already-existing email."""
+
+
+class UserRepository:
+    """MongoDB persistence operations for users."""
+
+    def __init__(self, db: Database) -> None:
+        """Initialize the repository with a MongoDB database handle."""
+        self._collection = db["users"]
+
+    def create_user(
+        self,
+        name: str,
+        email: str,
+        password_hash: str,
+        role: str = "user",
+    ) -> dict[str, Any]:
+        """Insert a new user document and return the stored record."""
+        document: dict[str, Any] = {
+            "name": name,
+            "email": email,
+            "password_hash": password_hash,
+            "role": role,
+            "created_at": datetime.now(timezone.utc),
+        }
+        try:
+            result = self._collection.insert_one(document)
+        except DuplicateKeyError as exc:
+            raise DuplicateEmailError("An account with this email already exists.") from exc
+
+        document["_id"] = result.inserted_id
+        return document
+
+    def find_by_email(self, email: str) -> dict[str, Any] | None:
+        """Find a user document by normalized email address."""
+        return self._collection.find_one({"email": email})

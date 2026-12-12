@@ -58,6 +58,7 @@ def test_db(
 
 
 @pytest.fixture()
-def client(test_db_name: str) -> TestClient:
+def client(test_db_name: str) -> Generator[TestClient, None, None]:
     """Provide a FastAPI TestClient configured against the test database."""
-    return TestClient(app)
+    with TestClient(app) as test_client:
+        yield test_client
