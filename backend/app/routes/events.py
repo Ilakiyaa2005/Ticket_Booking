@@ -1,6 +1,6 @@
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pymongo.database import Database
 
 from app.core.database import get_db
@@ -11,7 +11,7 @@ from app.repositories.event_repository import (
     EventNotFoundError,
     EventRepository,
 )
-from app.services.event_service import EventService
+from app.services.event_service import EventService, InvalidSearchFilterError
 
 router = APIRouter(prefix="/api/events", tags=["events"])
 
@@ -52,6 +52,40 @@ def list_upcoming_events(
 ) -> list[EventResponse]:
     """List all upcoming events (Protected)."""
     return event_service.list_upcoming_events()
+
+
+@router.get(
+    "/search",
+    response_model=list[EventResponse],
+    status_code=status.HTTP_200_OK,
+)
+def search_events(
+    name: str | None = None,
+    venue: str | None = None,
+    category: str | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
+    min_price: float | None = Query(default=None, ge=0),
+    max_price: float | None = Query(default=None, ge=0),
+    _: dict[str, Any] = Depends(get_current_user),
+    event_service: EventService = Depends(get_event_service),
+) -> list[EventResponse]:
+    """Search upcoming events by name, venue, category, date range, or price range."""
+    try:
+        return event_service.search_events(
+            name=name,
+            venue=venue,
+            category=category,
+            start_date=start_date,
+            end_date=end_date,
+            min_price=min_price,
+            max_price=max_price,
+        )
+    except InvalidSearchFilterError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
 
 
 @router.get(

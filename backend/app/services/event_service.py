@@ -1,8 +1,29 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timezone
 from typing import Any
 
 from app.models.event import EventCreateRequest, EventResponse, EventUpdateRequest
 from app.repositories.event_repository import EventNotFoundError, EventRepository
+
+
+class InvalidSearchFilterError(Exception):
+    """Raised when search filter bounds are malformed or inverted."""
+
+
+def _parse_date_filter(raw_value: str, *, is_end: bool) -> datetime:
+    """Parse a date (YYYY-MM-DD) or ISO datetime string into UTC."""
+    cleaned = raw_value.strip()
+    try:
+        if len(cleaned) == 10:
+            parsed_date = date.fromisoformat(cleaned)
+            boundary = time.max if is_end else time.min
+            return datetime.combine(parsed_date, boundary, tzinfo=timezone.utc)
+        parsed_dt = datetime.fromisoformat(cleaned.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise InvalidSearchFilterError(f"Invalid date filter: '{raw_value}'.") from exc
+
+    if parsed_dt.tzinfo is None:
+        return parsed_dt.replace(tzinfo=timezone.utc)
+    return parsed_dt.astimezone(timezone.utc)
 
 
 def _ensure_utc(dt: datetime) -> datetime:
@@ -42,6 +63,46 @@ class EventService:
         """Return all events that have not yet started (UTC)."""
         now_utc = datetime.now(timezone.utc)
         docs = self._event_repository.list_upcoming(now_utc)
+        return [_to_event_response(doc) for doc in docs]
+
+    def search_events(
+        self,
+        *,
+        name: str | None = None,
+        venue: str | None = None,
+        category: str | None = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        min_price: float | None = None,
+        max_price: float | None = None,
+    ) -> list[EventResponse]:
+        """Search upcoming events with validated date and price range filters."""
+        if min_price is not None and max_price is not None and min_price > max_price:
+            raise InvalidSearchFilterError("min_price cannot be greater than max_price.")
+
+        parsed_start = (
+            _parse_date_filter(start_date, is_end=False)
+            if start_date and start_date.strip()
+            else None
+        )
+        parsed_end = (
+            _parse_date_filter(end_date, is_end=True)
+            if end_date and end_date.strip()
+            else None
+        )
+        if parsed_start is not None and parsed_end is not None and parsed_start > parsed_end:
+            raise InvalidSearchFilterError("start_date cannot be after end_date.")
+
+        docs = self._event_repository.search_upcoming(
+            datetime.now(timezone.utc),
+            name=name,
+            venue=venue,
+            category=category,
+            start_date=parsed_start,
+            end_date=parsed_end,
+            min_price=min_price,
+            max_price=max_price,
+        )
         return [_to_event_response(doc) for doc in docs]
 
     def get_event(self, event_id: str) -> EventResponse:

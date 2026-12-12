@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timezone
 from typing import Any
 
@@ -44,6 +45,44 @@ class EventRepository:
             "start_time", ASCENDING
         )
         return list(cursor)
+
+    def search_upcoming(
+        self,
+        now_utc: datetime,
+        *,
+        name: str | None = None,
+        venue: str | None = None,
+        category: str | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+        min_price: float | None = None,
+        max_price: float | None = None,
+    ) -> list[dict[str, Any]]:
+        """Search upcoming events using optional name, venue, category, date, and price filters."""
+        start_time_filter: dict[str, Any] = {"$gt": now_utc}
+        if start_date is not None:
+            start_time_filter["$gte"] = start_date
+        if end_date is not None:
+            start_time_filter["$lte"] = end_date
+
+        query: dict[str, Any] = {"start_time": start_time_filter}
+
+        if name and name.strip():
+            query["name"] = {"$regex": re.escape(name.strip()), "$options": "i"}
+        if venue and venue.strip():
+            query["venue"] = {"$regex": re.escape(venue.strip()), "$options": "i"}
+        if category and category.strip():
+            query["category"] = category.strip().lower()
+
+        if min_price is not None or max_price is not None:
+            price_filter: dict[str, Any] = {}
+            if min_price is not None:
+                price_filter["$gte"] = min_price
+            if max_price is not None:
+                price_filter["$lte"] = max_price
+            query["ticket_price"] = price_filter
+
+        return list(self._collection.find(query).sort("start_time", ASCENDING))
 
     def find_by_id(self, event_id: str) -> dict[str, Any] | None:
         """Find a single event document by string ObjectId."""
