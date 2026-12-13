@@ -36,6 +36,10 @@ class BookingRepository:
             self._collection.find({"user_id": user_id}).sort("booked_at", DESCENDING)
         )
 
+    def list_all(self) -> list[dict[str, Any]]:
+        """List all booking records, newest first."""
+        return list(self._collection.find({}).sort("booked_at", DESCENDING))
+
     def cancel_confirmed_booking(
         self,
         booking_id: str,

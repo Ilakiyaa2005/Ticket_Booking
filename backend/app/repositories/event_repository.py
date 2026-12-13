@@ -16,6 +16,30 @@ class EventNotFoundError(Exception):
     """Raised when a requested event does not exist."""
 
 
+CATEGORY_SEARCH_KEYWORDS = {
+    "concert": "concert",
+    "concerts": "concert",
+    "music": "concert",
+    "acoustic": "concert",
+    "conference": "conference",
+    "conferences": "conference",
+    "summit": "conference",
+    "summits": "conference",
+    "sports": "sports",
+    "sport": "sports",
+    "football": "sports",
+    "soccer": "sports",
+    "kabaddi": "sports",
+    "theatre": "theatre",
+    "theatres": "theatre",
+    "theater": "theatre",
+    "theaters": "theatre",
+    "drama": "theatre",
+    "play": "theatre",
+    "plays": "theatre",
+}
+
+
 class EventRepository:
     """MongoDB persistence operations for events."""
 
@@ -68,7 +92,18 @@ class EventRepository:
         query: dict[str, Any] = {"start_time": start_time_filter}
 
         if name and name.strip():
-            query["name"] = {"$regex": re.escape(name.strip()), "$options": "i"}
+            term = name.strip()
+            pattern = {"$regex": re.escape(term), "$options": "i"}
+            category_keyword = CATEGORY_SEARCH_KEYWORDS.get(term.casefold())
+            query["$or"] = [
+                {"name": pattern},
+                {"event_code": pattern},
+                {
+                    "category": category_keyword
+                    if category_keyword is not None
+                    else pattern
+                },
+            ]
         if venue and venue.strip():
             query["venue"] = {"$regex": re.escape(venue.strip()), "$options": "i"}
         if category and category.strip():

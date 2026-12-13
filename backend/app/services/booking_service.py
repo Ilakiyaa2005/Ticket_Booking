@@ -29,7 +29,7 @@ class CancellationWindowClosedError(Exception):
     """Raised when attempting to cancel after the event has started."""
 
 
-def _to_booking_response(document: dict[str, Any]) -> BookingResponse:
+def booking_to_response(document: dict[str, Any]) -> BookingResponse:
     """Map a MongoDB booking document to BookingResponse."""
     cancelled_at = document.get("cancelled_at")
     return BookingResponse(
@@ -41,6 +41,7 @@ def _to_booking_response(document: dict[str, Any]) -> BookingResponse:
         venue=document["venue"],
         event_start_time=normalize_utc(document["event_start_time"]),
         tickets=int(document["tickets"]),
+        attendees=document.get("attendees", []),
         ticket_price=float(document["ticket_price"]),
         total_price=float(document["total_price"]),
         booked_at=normalize_utc(document["booked_at"]),
@@ -100,6 +101,7 @@ class BookingService:
             "venue": updated_event["venue"],
             "event_start_time": normalize_utc(updated_event["start_time"]),
             "tickets": payload.tickets,
+            "attendees": [attendee.model_dump() for attendee in payload.attendees],
             "ticket_price": unit_price,
             "total_price": total_price,
             "booked_at": now_utc,
@@ -114,7 +116,7 @@ class BookingService:
             self._event_repository.increment_seats(event_id, payload.tickets)
             raise
 
-        return _to_booking_response(created)
+        return booking_to_response(created)
 
     def add_seats(self, event_id: str, payload: AddSeatsRequest) -> EventResponse:
         """Atomically add seats to an upcoming or existing event."""
@@ -126,7 +128,7 @@ class BookingService:
     def list_my_bookings(self, user_id: str) -> list[BookingResponse]:
         """Return all bookings belonging to the authenticated user."""
         docs = self._booking_repository.list_by_user(user_id)
-        return [_to_booking_response(doc) for doc in docs]
+        return [booking_to_response(doc) for doc in docs]
 
     def cancel_booking(self, booking_id: str, user_id: str) -> BookingResponse:
         """Cancel a confirmed booking once before event start and restore its seats."""
@@ -163,4 +165,4 @@ class BookingService:
             booking["event_id"],
             int(booking["tickets"]),
         )
-        return _to_booking_response(cancelled)
+        return booking_to_response(cancelled)

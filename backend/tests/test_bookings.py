@@ -69,13 +69,25 @@ def test_book_tickets_decrements_seats_and_snapshots_price(
 
     booking_res = client.post(
         f"/api/events/{event_id}/book",
-        json={"tickets": 3},
+        json={
+            "tickets": 3,
+            "attendees": [
+                {"name": "Priya Mehta"},
+                {"name": "Kabir Mehta"},
+                {"name": "Asha Mehta"},
+            ],
+        },
         headers=user_headers,
     )
     assert booking_res.status_code == 201
     booking = booking_res.json()
     assert booking["event_id"] == event_id
     assert booking["tickets"] == 3
+    assert booking["attendees"] == [
+        {"name": "Priya Mehta"},
+        {"name": "Kabir Mehta"},
+        {"name": "Asha Mehta"},
+    ]
     assert booking["ticket_price"] == 1250.0
     assert booking["total_price"] == 3750.0
     assert booking["status"] == "confirmed"
@@ -85,6 +97,9 @@ def test_book_tickets_decrements_seats_and_snapshots_price(
     # Available seats decreased by 3
     event_after = client.get(f"/api/events/{event_id}", headers=user_headers).json()
     assert event_after["available_seats"] == 7
+    upcoming = client.get("/api/events", headers=user_headers).json()
+    listed_event = next(item for item in upcoming if item["id"] == event_id)
+    assert listed_event["available_seats"] == 7
 
     # Admin updates price later; existing booking preserves price at booking time
     client.put(
@@ -94,6 +109,7 @@ def test_book_tickets_decrements_seats_and_snapshots_price(
     )
     my_bookings = client.get("/api/bookings/me", headers=user_headers).json()
     assert len(my_bookings) == 1
+    assert my_bookings[0]["attendees"] == booking["attendees"]
     assert my_bookings[0]["ticket_price"] == 1250.0
     assert my_bookings[0]["total_price"] == 3750.0
 
@@ -114,6 +130,20 @@ def test_book_tickets_validates_whole_numbers_and_available_seats(
             headers=user_headers,
         )
         assert res.status_code == 422
+
+    mismatched_attendees = client.post(
+        f"/api/events/{event_id}/book",
+        json={"tickets": 2, "attendees": [{"name": "Priya Mehta"}]},
+        headers=user_headers,
+    )
+    assert mismatched_attendees.status_code == 422
+
+    blank_attendee = client.post(
+        f"/api/events/{event_id}/book",
+        json={"tickets": 1, "attendees": [{"name": "  "}]},
+        headers=user_headers,
+    )
+    assert blank_attendee.status_code == 422
 
     too_many = client.post(
         f"/api/events/{event_id}/book",
@@ -246,6 +276,7 @@ def test_my_bookings_returns_only_logged_in_users_bookings(
 
     assert len(priya_bookings) == 1
     assert priya_bookings[0]["tickets"] == 2
+    assert priya_bookings[0]["attendees"] == []
     assert len(kabir_bookings) == 1
     assert kabir_bookings[0]["tickets"] == 4
 

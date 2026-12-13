@@ -69,7 +69,7 @@ def test_search_by_name_and_venue_case_insensitive_partial(
     user_headers: dict[str, str],
     test_db: Database,
 ) -> None:
-    """Search should match partial name/venue case-insensitively and escape regex chars."""
+    """Search should match event names, codes, and venues case-insensitively."""
     _seed_sample_events(test_db)
 
     by_name = client.get(
@@ -87,6 +87,33 @@ def test_search_by_name_and_venue_case_insensitive_partial(
     )
     assert special_chars.status_code == 200
     assert [e["event_code"] for e in special_chars.json()] == ["PUN-CON-02"]
+
+    by_code = client.get(
+        "/api/events/search",
+        params={"name": "PUN-CON-02"},
+        headers=user_headers,
+    )
+    assert by_code.status_code == 200
+    assert [e["event_code"] for e in by_code.json()] == ["PUN-CON-02"]
+
+    by_category_keyword = client.get(
+        "/api/events/search",
+        params={"name": "concerts"},
+        headers=user_headers,
+    )
+    assert by_category_keyword.status_code == 200
+    assert [e["event_code"] for e in by_category_keyword.json()] == [
+        "MUM-CON-01",
+        "PUN-CON-02",
+    ]
+
+    by_theatre_spelling = client.get(
+        "/api/events/search",
+        params={"name": "theater"},
+        headers=user_headers,
+    )
+    assert by_theatre_spelling.status_code == 200
+    assert [e["event_code"] for e in by_theatre_spelling.json()] == ["MUM-TH-01"]
 
     by_venue = client.get(
         "/api/events/search",
